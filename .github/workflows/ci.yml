@@ -1,0 +1,37 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["futmcp-browser--v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: macos-latest
+    env:
+      CGO_ENABLED: "0"
+      GOFLAGS: -mod=vendor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Use exactly the Go of the toolchain line in go.mod
+        run: |
+          echo "GOTOOLCHAIN=$(awk '$1 == "toolchain" { print $2 }' go.mod)" >> "$GITHUB_ENV"
+          grep -q '^toolchain go' go.mod || { echo "go.mod has no toolchain line"; exit 1; }
+      - run: go version
+      - run: go vet ./...
+      - run: go test ./...
+      - run: bash -n tools/pin-chromium.sh
+      - name: Reproducible build, the same as the plugins ship
+        run: |
+          for arch in arm64 amd64; do
+            GOOS=darwin GOARCH="$arch" go build -trimpath -ldflags=-buildid= -buildvcs=false -o "$RUNNER_TEMP/futmcp-browser-$arch" .
+          done
+          lipo -create -output "$RUNNER_TEMP/futmcp-browser" "$RUNNER_TEMP/futmcp-browser-arm64" "$RUNNER_TEMP/futmcp-browser-amd64"
+          lipo -archs "$RUNNER_TEMP/futmcp-browser"
+          shasum -a 256 "$RUNNER_TEMP/futmcp-browser" | tee "$RUNNER_TEMP/futmcp-browser.sha256"
+          echo "### futmcp-browser sha256" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$(cut -d' ' -f1 "$RUNNER_TEMP/futmcp-browser.sha256")\`" >> "$GITHUB_STEP_SUMMARY"
