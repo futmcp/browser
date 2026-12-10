@@ -1,6 +1,7 @@
 // Package main is the futmcp browser server: a stdio MCP server that drives the user's own
 // futmcp Chromium window through the Chrome DevTools Protocol. It keeps no state in memory
-// between calls, because a host may restart it many times in a minute.
+// between calls, because a host may restart it many times in a minute. The one thing that lives
+// with the process is the reopen watcher (reopen.go), and it also rebuilds all it knows on start.
 package main
 
 import (

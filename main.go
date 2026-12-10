@@ -1,13 +1,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"runtime"
 )
 
-// main serves MCP over stdio. With the single argument --install it is the detached install child:
+// main serves MCP over stdio and watches the futmcp browser for empty Dock windows (reopen.go). With the single argument --install it is the detached install child:
 // it downloads and prepares the pinned browser, writes nothing to stdout and exits.
 func main() {
 	if len(os.Args) > 2 || (len(os.Args) == 2 && os.Args[1] != "--install") {
@@ -32,6 +33,8 @@ func main() {
 		}
 		return
 	}
+	// The watcher lives as long as the server: when the host stops the server, nothing watches.
+	go watchReopen(context.Background(), env, reopenPoll)
 	if err := Serve(Tools(env), os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
