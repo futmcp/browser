@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -398,6 +400,19 @@ func TestABrowserStartFailureBecomesAToolError(t *testing.T) {
 func TestTitleScript(t *testing.T) {
 	ok(t, strings.Contains(TitleScript, `futmcp \u00b7 `), "prefix")
 	ok(t, strings.Contains(TitleScript, "MutationObserver"), "observer")
+}
+
+// The Web App has no favicon (no <link rel=icon>, /favicon.ico is 404): a Chrome --app window on Windows then
+// shows a grey globe in the title bar and the taskbar. The title script gives the page the futmcp icon.
+func TestTitleScriptSetsTheFutmcpIcon(t *testing.T) {
+	u := iconDataURL()
+	ok(t, strings.HasPrefix(u, "data:image/png;base64,"), "data url")
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(u, "data:image/png;base64,"))
+	ok(t, err == nil, "base64")
+	ok(t, bytes.HasPrefix(raw, []byte("\x89PNG\r\n\x1a\n")), "png")
+	ok(t, len(raw) < 16<<10, "small icon")
+	ok(t, strings.Contains(TitleScript, u), "icon in the script")
+	ok(t, strings.Contains(TitleScript, "rel = 'icon'"), "link rel icon")
 }
 
 func TestOpenPrefixesTheTitleAfterNavigation(t *testing.T) {

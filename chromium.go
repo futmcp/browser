@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -158,11 +160,38 @@ func prepareProfile(dir string) error {
 }
 
 // TitleScript is a page expression that puts the prefix "futmcp (middle dot) " in the window title and keeps it
-// with a MutationObserver on <title>.
-const TitleScript = `(() => {
+// with a MutationObserver on <title>. It also gives the page the futmcp icon: the Web App has no favicon (no
+// <link rel=icon>, /favicon.ico is 404), so a Chrome --app window on Windows shows a grey globe in its title bar
+// and in the taskbar.
+var TitleScript = `(() => {
   const P = 'futmcp \u00b7 ';
   const fix = () => { if (!document.title.startsWith(P)) document.title = P + document.title; };
   fix();
   const t = document.querySelector('title') ?? document.head.appendChild(document.createElement('title'));
   new MutationObserver(fix).observe(t, { childList: true, characterData: true, subtree: true });
+  if (!document.querySelector('link[data-futmcp-icon]')) {
+    const l = document.createElement('link');
+    l.rel = 'icon';
+    l.type = 'image/png';
+    l.dataset.futmcpIcon = '1';
+    l.href = '` + iconDataURL() + `';
+    document.head.appendChild(l);
+  }
 })()`
+
+// iconDataURL is the 64 px PNG of the futmcp icon (entry ic12 of assets/app.icns) as a data URL. If the entry
+// is missing, the answer is empty and the page keeps its own icon.
+func iconDataURL() string {
+	b := appIcon
+	for i := 8; i+8 <= len(b); {
+		n := int(binary.BigEndian.Uint32(b[i+4 : i+8]))
+		if n < 8 || i+n > len(b) {
+			break
+		}
+		if string(b[i:i+4]) == "ic12" {
+			return "data:image/png;base64," + base64.StdEncoding.EncodeToString(b[i+8:i+n])
+		}
+		i += n
+	}
+	return ""
+}
