@@ -377,6 +377,9 @@ func runJS(env Env, code string, timeoutMs float64) (any, error) {
 	if err := json.Unmarshal(raw, &r); err != nil {
 		return nil, err
 	}
+	// A new document (a fresh start by open, a reload, the return from the EA sign-in) lost the futmcp
+	// title and icon: put them back. Decoration only, so a failure is ignored.
+	_, _ = CDPCall(page.WebSocketDebuggerURL, "Runtime.evaluate", map[string]any{"expression": TitleScript}, 5*time.Second)
 	if d := r.ExceptionDetails; d != nil {
 		if d.Exception != nil && d.Exception.Description != "" {
 			return errorAnswer{Error: d.Exception.Description}, nil

@@ -157,6 +157,28 @@ func TestRunJSReturnsTheValueOfAnAwaitedPromise(t *testing.T) {
 	ok(t, strings.HasPrefix(sent.Path, "/devtools/page/P1"), "page path")
 }
 
+// A fresh start of the browser by open, a reload and the return from the EA sign-in give the tab a new
+// document without the futmcp title and icon (10.12, Windows: grey globe). run_js puts them back after the code.
+func TestRunJSPutsTheTitleAndIconBackAfterTheCode(t *testing.T) {
+	h := newHarness(t)
+	h.browserRunning()
+	h.fake.handle("Runtime.evaluate", map[string]any{"result": map[string]any{"value": 1}})
+	eq(t, text(h.call("run_js", map[string]any{"code": "1"})), `{"result":1}`, "answer")
+	var exprs []any
+	for _, c := range h.fake.calls() {
+		if c.Method == "Runtime.evaluate" {
+			exprs = append(exprs, c.Params["expression"])
+		}
+	}
+	eq(t, len(exprs), 2, "two evaluations")
+	eq(t, exprs[0], any("1"), "the code first")
+	eq(t, exprs[1], any(TitleScript), "then the title script")
+}
+
+func TestTitleScriptRunsTwiceWithOneObserver(t *testing.T) {
+	ok(t, strings.Contains(TitleScript, "__futmcpTitle"), "guard")
+}
+
 func TestRunJSReturnsErrorOnException(t *testing.T) {
 	h := newHarness(t)
 	h.browserRunning()

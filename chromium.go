@@ -162,13 +162,16 @@ func prepareProfile(dir string) error {
 // TitleScript is a page expression that puts the prefix "futmcp (middle dot) " in the window title and keeps it
 // with a MutationObserver on <title>. It also gives the page the futmcp icon: the Web App has no favicon (no
 // <link rel=icon>, /favicon.ico is 404), so a Chrome --app window on Windows shows a grey globe in its title bar
-// and in the taskbar.
+// and in the taskbar. It can run many times in one document (open and every run_js): one observer, one icon.
 var TitleScript = `(() => {
   const P = 'futmcp \u00b7 ';
   const fix = () => { if (!document.title.startsWith(P)) document.title = P + document.title; };
   fix();
-  const t = document.querySelector('title') ?? document.head.appendChild(document.createElement('title'));
-  new MutationObserver(fix).observe(t, { childList: true, characterData: true, subtree: true });
+  if (!window.__futmcpTitle) {
+    window.__futmcpTitle = true;
+    const t = document.querySelector('title') ?? document.head.appendChild(document.createElement('title'));
+    new MutationObserver(fix).observe(t, { childList: true, characterData: true, subtree: true });
+  }
   if (!document.querySelector('link[data-futmcp-icon]')) {
     const l = document.createElement('link');
     l.rel = 'icon';
