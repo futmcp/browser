@@ -11,7 +11,10 @@ permissions:
 
 jobs:
   go:
-    runs-on: macos-latest
+    # Linux, not macOS: GitHub never gave this repository a macOS runner (every job was cancelled
+    # after 15 minutes in the queue). Go cross-builds the macOS files byte for byte, and llvm-lipo
+    # makes the same universal file as Apple's lipo.
+    runs-on: ubuntu-latest
     env:
       CGO_ENABLED: "0"
       GOFLAGS: -mod=vendor
@@ -30,8 +33,13 @@ jobs:
           for arch in arm64 amd64; do
             GOOS=darwin GOARCH="$arch" go build -trimpath -ldflags=-buildid= -buildvcs=false -o "$RUNNER_TEMP/futmcp-browser-$arch" .
           done
-          lipo -create -output "$RUNNER_TEMP/futmcp-browser" "$RUNNER_TEMP/futmcp-browser-arm64" "$RUNNER_TEMP/futmcp-browser-amd64"
-          lipo -archs "$RUNNER_TEMP/futmcp-browser"
+          lipo=$(ls /usr/bin/llvm-lipo* 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$lipo" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq llvm >/dev/null
+            lipo=$(ls /usr/bin/llvm-lipo* | sort -V | tail -n 1)
+          fi
+          "$lipo" -create -output "$RUNNER_TEMP/futmcp-browser" "$RUNNER_TEMP/futmcp-browser-arm64" "$RUNNER_TEMP/futmcp-browser-amd64"
+          "$lipo" -archs "$RUNNER_TEMP/futmcp-browser"
           shasum -a 256 "$RUNNER_TEMP/futmcp-browser" | tee "$RUNNER_TEMP/futmcp-browser.sha256"
           echo "### futmcp-browser sha256" >> "$GITHUB_STEP_SUMMARY"
           echo "\`$(cut -d' ' -f1 "$RUNNER_TEMP/futmcp-browser.sha256")\`" >> "$GITHUB_STEP_SUMMARY"
