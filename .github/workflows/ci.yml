@@ -35,3 +35,11 @@ jobs:
           shasum -a 256 "$RUNNER_TEMP/futmcp-browser" | tee "$RUNNER_TEMP/futmcp-browser.sha256"
           echo "### futmcp-browser sha256" >> "$GITHUB_STEP_SUMMARY"
           echo "\`$(cut -d' ' -f1 "$RUNNER_TEMP/futmcp-browser.sha256")\`" >> "$GITHUB_STEP_SUMMARY"
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags=-buildid= -buildvcs=false -o "$RUNNER_TEMP/futmcp-browser.exe" .
+          shasum -a 256 "$RUNNER_TEMP/futmcp-browser.exe" | tee "$RUNNER_TEMP/futmcp-browser.exe.sha256"
+          echo "### futmcp-browser.exe sha256" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$(cut -d' ' -f1 "$RUNNER_TEMP/futmcp-browser.exe.sha256")\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Vet and test the Windows build
+        run: |
+          GOOS=windows GOARCH=amd64 go vet ./...
+          GOOS=windows GOARCH=amd64 go test -c -o "$RUNNER_TEMP/futmcp-browser-test.exe" .

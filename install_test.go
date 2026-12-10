@@ -1,3 +1,5 @@
+//go:build !windows
+
 package main
 
 import (
@@ -132,8 +134,6 @@ func makeFakeChromium(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 }
-
-func exists(p string) bool { _, err := os.Lstat(p); return err == nil }
 
 func readFile(t *testing.T, p string) string {
 	t.Helper()

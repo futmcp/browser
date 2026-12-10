@@ -24,7 +24,7 @@ type Env struct {
 	// Start launches the browser detached. args[0] is the executable, the rest are its flags.
 	Start func(args []string) error
 	// ProfileLocked reports whether a live process outside our control holds the profile folder.
-	// A nil value means the real check (see ProfileLocked in chromium.go).
+	// A nil value means the real check of this OS (profileLocked in os_unix.go or os_windows.go).
 	ProfileLocked func(profile string) bool
 	// HTTP is the client for the local DevTools HTTP endpoints. A nil value means a client with a short timeout.
 	HTTP *http.Client
@@ -88,5 +88,5 @@ func (e Env) locked(profile string) bool {
 	if e.ProfileLocked != nil {
 		return e.ProfileLocked(profile)
 	}
-	return ProfileLocked(profile, pidAlive)
+	return profileLocked(profile)
 }

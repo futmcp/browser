@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -166,38 +165,6 @@ func machoFor(exe, arch string) bool {
 	return f.Cpu == cpu
 }
 
-// tryLock takes an exclusive flock on path without waiting. On success the caller holds the lock
-// until it closes the file; the file then holds the caller's pid, for people who look at it.
-func tryLock(path string) (*os.File, bool, error) {
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
-	if err != nil {
-		return nil, false, err
-	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		f.Close()
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, false, nil
-		}
-		return nil, false, err
-	}
-	_ = f.Truncate(0)
-	_, _ = f.WriteAt([]byte(strconv.Itoa(os.Getpid())), 0)
-	return f, true, nil
-}
-
-// lockHeld says whether a live process holds the flock on path. It writes nothing.
-func lockHeld(path string) bool {
-	f, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	defer f.Close()
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return errors.Is(err, syscall.EWOULDBLOCK)
-	}
-	return false
-}
-
 // installStatus reads the install files: whether an install runs now, its progress, whether that
 // progress has not moved for stuckAfter, and the error line of the last failed install.
 func installStatus(env Env) (running bool, percent int, stuck bool, errLine string) {
@@ -253,7 +220,13 @@ type needsDownloadAnswer struct {
 // child when download is true, else needsDownload: the download starts only after the user said yes.
 // An install whose progress has not moved for stuckAfter answers futmcp-install-stuck; its process is
 // left alone, and its own deadline ends it.
+//
+// On an OS with no futmcp browser build (Windows) there is nothing to download: it answers
+// futmcp-no-browser, and the skill tells the user to install Edge or Chrome.
 func installAnswer(env Env, download bool) (any, error) {
+	if !downloadSupported {
+		return errorAnswer{Error: "futmcp-no-browser"}, nil
+	}
 	running, percent, stuck, line := installStatus(env)
 	if stuck {
 		return errorAnswer{Error: "futmcp-install-stuck"}, nil
@@ -308,6 +281,9 @@ func (p *progress) set(v int) {
 // signs it, and moves <revision>/futmcp.app into place last. On failure it deletes .part and
 // writes one line to .error, which the next open reports.
 func RunInstall(ie IEnv) error {
+	if !downloadSupported {
+		return errors.New("futmcp-no-browser: this OS has no futmcp browser build")
+	}
 	env := ie.Env
 	dir := env.browserDir()
 	if err := os.MkdirAll(env.futmcpDir(), 0o700); err != nil {
