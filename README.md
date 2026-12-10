@@ -6,7 +6,7 @@ Web App in its own browser window, "futmcp", and gives the agent four tools:
 
 | Tool | What it does |
 |---|---|
-| `open` | Install the futmcp browser if it is missing, start it or bring its window forward, and open the Web App. |
+| `open` | Open the Web App in a separate window: the futmcp browser if it is installed, else your Chrome or Edge with its own profile in `~/.futmcp`. With neither, it answers `needsDownload`; `open` with `download: true` (after the user said yes) installs the futmcp browser. |
 | `resize` | Set the page area of the Web App to 1440x900. |
 | `run_js` | Run JavaScript in the Web App page and return the result as JSON. |
 | `screenshot` | Take a JPEG screenshot of the Web App page. |
@@ -30,7 +30,7 @@ is needed.
   `tools/pin-chromium.sh` picks the revisions near the current Stable release and writes these values.
 - Google deletes old snapshots, so this repository keeps a copy: each zip is an asset of the release
   `chromium-<revision>`, with the same bytes as the Google file. Compare the sha256 of the two files yourself.
-- On first use, `open` downloads the zip for your Mac from that release (about 180 MB, once). It checks the zip
+- When the Mac has no Chrome or Edge and the user agreed, `open` downloads the zip for your Mac from that release (about 180 MB, once). It checks the zip
   against the sha256 compiled into the server, and stops on any other value.
 - It then unpacks the app to `~/.futmcp/browser/<revision>/futmcp.app`, sets the name "futmcp", the bundle id
   `com.futmcp.browser` and the futmcp icon (`assets/app.icns`), and signs the app ad hoc on your Mac

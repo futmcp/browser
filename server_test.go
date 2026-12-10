@@ -34,6 +34,7 @@ func newHarness(t *testing.T) *harness {
 		Home:          h.home,
 		AppPath:       func() (string, error) { return "/fake/futmcp.app", nil },
 		ProfileLocked: func(string) bool { return false },
+		SystemBrowser: func() (string, string) { return "", "" },
 		Start:         func(args []string) error { h.started = append(h.started, args); h.browserRunning(); return nil },
 		Sleep:         func(time.Duration) {},
 	}
@@ -229,15 +230,116 @@ func TestOpenStartsTheBrowserWithARandomDebuggingPortAndTheFutmcpProfile(t *test
 	eq(t, h.fake.find("Runtime.evaluate").Params["expression"], any(TitleScript), "title script")
 }
 
-func TestOpenWithTheBrowserNotInstalledAnswersDownloading(t *testing.T) {
+func TestOpenWithNoBrowserAsksBeforeTheDownload(t *testing.T) {
 	h := newHarness(t)
 	h.env.AppPath = func() (string, error) { return "", ErrNotInstalled }
 	h.env.Start = func(args []string) error { h.started = append(h.started, args); return nil }
-	eq(t, text(h.call("open", nil)), `{"downloading":true,"percent":0}`, "answer")
+	eq(t, text(h.call("open", nil)), `{"needsDownload":true,"sizeMb":180}`, "answer")
+	eq(t, len(h.started), 0, "nothing started without consent")
+	_, err := os.Stat(h.profile())
+	ok(t, err != nil, "nothing written")
+}
+
+func TestOpenWithDownloadTrueStartsTheInstallChild(t *testing.T) {
+	h := newHarness(t)
+	h.env.AppPath = func() (string, error) { return "", ErrNotInstalled }
+	h.env.Start = func(args []string) error { h.started = append(h.started, args); return nil }
+	eq(t, text(h.call("open", map[string]any{"download": true})), `{"downloading":true,"percent":0}`, "answer")
 	eq(t, len(h.started), 1, "install child started")
 	eq(t, h.started[0][len(h.started[0])-1], "--install", "only the install child, no browser")
 	_, err := os.Stat(h.profile())
 	ok(t, err != nil, "nothing written")
+}
+
+// systemHarness is a harness with no futmcp browser on disk and the user's own Chrome installed.
+func systemHarness(t *testing.T) *harness {
+	h := newHarness(t)
+	h.env.AppPath = func() (string, error) { return "", ErrNotInstalled }
+	h.env.SystemBrowser = func() (string, string) { return "/Apps/Chrome.app/Contents/MacOS/Google Chrome", "chrome-profile" }
+	h.env.Start = func(args []string) error { h.started = append(h.started, args); h.systemRunning(); return nil }
+	return h
+}
+
+func (h *harness) systemProfile() string { return filepath.Join(h.home, ".futmcp", "chrome-profile") }
+
+// systemRunning writes DevToolsActivePort into the profile of the user's own browser.
+func (h *harness) systemRunning() {
+	if err := os.MkdirAll(h.systemProfile(), 0o700); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(h.systemProfile(), "DevToolsActivePort"), []byte(h.fake.Port+"\n/devtools/browser/b1\n"), 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func TestOpenUsesTheUsersOwnBrowserWithItsOwnProfileBeforeAnyDownload(t *testing.T) {
+	h := systemHarness(t)
+	eq(t, text(h.call("open", nil)), `{"ok":true,"started":true}`, "answer")
+	eq(t, len(h.started), 1, "started")
+	args := h.started[0]
+	eq(t, args[0], "/Apps/Chrome.app/Contents/MacOS/Google Chrome", "executable")
+	for _, want := range []string{"--user-data-dir=" + h.systemProfile(), "--remote-debugging-port=0", "--app=" + WebAppURL, "--window-size=1440,900"} {
+		ok(t, hasArg(args, want), "missing flag "+want)
+	}
+	_, err := os.Stat(filepath.Join(h.systemProfile(), "Local State"))
+	ok(t, err == nil, "profile prepared")
+	_, err = os.Stat(h.profile())
+	ok(t, err != nil, "the futmcp browser profile was touched")
+	ok(t, !exists(filepath.Join(h.home, ".futmcp", "browser", ".lock")), "an install started")
+}
+
+func TestRunJSAndOpenFindTheUsersOwnBrowserThatRuns(t *testing.T) {
+	h := systemHarness(t)
+	h.systemRunning()
+	eq(t, text(h.call("open", nil)), `{"ok":true,"started":false}`, "open answer")
+	eq(t, len(h.started), 0, "started again")
+	h.fake.handle("Runtime.evaluate", map[string]any{"result": map[string]any{"value": 7}})
+	eq(t, text(h.call("run_js", map[string]any{"code": "7"})), `{"result":7}`, "run_js answer")
+}
+
+func TestAnInstalledFutmcpBrowserWinsOverTheUsersOwnBrowser(t *testing.T) {
+	h := systemHarness(t)
+	h.env.AppPath = func() (string, error) { return "/fake/futmcp.app", nil }
+	h.env.Start = func(args []string) error { h.started = append(h.started, args); h.browserRunning(); return nil }
+	eq(t, text(h.call("open", nil)), `{"ok":true,"started":true}`, "answer")
+	eq(t, h.started[0][0], "/fake/futmcp.app/Contents/MacOS/Chromium", "executable")
+}
+
+func TestOpenRefusesWhenALiveWindowOfTheUsersBrowserProfileHasNoDebugPort(t *testing.T) {
+	h := systemHarness(t)
+	h.env.ProfileLocked = func(dir string) bool { return dir == h.systemProfile() }
+	eq(t, text(h.call("open", nil)), `{"error":"futmcp-window-not-controlled"}`, "answer")
+	eq(t, len(h.started), 0, "started")
+}
+
+func TestFindSystemBrowserPicksChromeThenEdgeInBothApplicationsFolders(t *testing.T) {
+	home := t.TempDir()
+	root := t.TempDir()
+	mk := func(p string) {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exe, prof := findSystemBrowser(home, root)
+	eq(t, exe+prof, "", "nothing installed")
+	edge := filepath.Join(root, "Applications", "Microsoft Edge.app", "Contents", "MacOS", "Microsoft Edge")
+	mk(edge)
+	exe, prof = findSystemBrowser(home, root)
+	eq(t, exe, edge, "edge exe")
+	eq(t, prof, "edge-profile", "edge profile")
+	chrome := filepath.Join(home, "Applications", "Google Chrome.app", "Contents", "MacOS", "Google Chrome")
+	mk(chrome)
+	exe, prof = findSystemBrowser(home, root)
+	eq(t, exe, chrome, "chrome in ~/Applications wins")
+	eq(t, prof, "chrome-profile", "chrome profile")
+	if err := os.Chmod(chrome, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	exe, _ = findSystemBrowser(home, root)
+	eq(t, exe, edge, "a file that is not executable does not count")
 }
 
 func TestOpenReusesARunningBrowserEvenWhenNotInstalled(t *testing.T) {
@@ -421,7 +523,7 @@ func TestOpenPrefixesTheTitleAfterNavigation(t *testing.T) {
 
 func TestOpenStartsWithTheWindowSizeAndNoForeignAppFlag(t *testing.T) { // window test: --app= and size
 	h := newHarness(t)
-	r, err := runOpen(h.env, WebAppURL)
+	r, err := runOpen(h.env, WebAppURL, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,7 +536,7 @@ func TestOpenWithARunningBrowserAndNoWebAppTabCreatesATargetWithTheWebAppURL(t *
 	h := newHarness(t)
 	h.browserRunning()
 	h.fake.setTargets(fakeTarget{"N1", "page", "about:blank"})
-	r, err := runOpen(h.env, WebAppURL)
+	r, err := runOpen(h.env, WebAppURL, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -597,7 +699,7 @@ func TestNoErrorReturnedToTheModelHoldsTheHomeFolder(t *testing.T) {
 	h.env.Start = func(args []string) error {
 		return errors.New("fork/exec " + h.home + "/Library/x/futmcp-browser: denied")
 	}
-	r = h.call("open", nil)
+	r = h.call("open", map[string]any{"download": true})
 	ok(t, isError(r), "isError")
 	check(h, r, "install child")
 	// AppPath fails with a path in its error.

@@ -28,6 +28,10 @@ type Env struct {
 	ProfileLocked func(profile string) bool
 	// HTTP is the client for the local DevTools HTTP endpoints. A nil value means a client with a short timeout.
 	HTTP *http.Client
+	// SystemBrowser returns the executable of a Chromium-family browser that the user installed
+	// (Chrome, Edge) and the name of the profile folder for it in ~/.futmcp, or two empty strings.
+	// A nil value means the real lookup (findSystemBrowser).
+	SystemBrowser func() (exe, profile string)
 	// Now is the clock; a nil value means time.Now.
 	Now func() time.Time
 	// Sleep pauses between polls while the browser starts; a nil value means time.Sleep.
@@ -37,8 +41,26 @@ type Env struct {
 // futmcpDir is the private folder of the server inside the home folder.
 func (e Env) futmcpDir() string { return filepath.Join(e.Home, ".futmcp") }
 
-// profileDir is the browser profile folder, kept apart from the user's own browser.
+// profileDir is the profile folder of the futmcp browser, kept apart from the user's own browser.
 func (e Env) profileDir() string { return filepath.Join(e.futmcpDir(), "profile") }
+
+// profileDirs are all profile folders a browser started by this server can use: the futmcp browser
+// first, then one folder per kind of the user's own browser. The user's normal profile is never one of
+// them: Chrome refuses a debug port on its default profile, and the user's own tabs stay out of reach.
+func (e Env) profileDirs() []string {
+	dirs := []string{e.profileDir()}
+	for _, b := range systemBrowsers {
+		dirs = append(dirs, filepath.Join(e.futmcpDir(), b.profile))
+	}
+	return dirs
+}
+
+func (e Env) systemBrowser() (string, string) {
+	if e.SystemBrowser != nil {
+		return e.SystemBrowser()
+	}
+	return findSystemBrowser(e.Home, "/")
+}
 
 func (e Env) now() time.Time {
 	if e.Now != nil {

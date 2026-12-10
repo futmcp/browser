@@ -59,10 +59,43 @@ func startDetached(args []string) error {
 	return nil
 }
 
-// activePort returns the debug port of the browser that runs on this profile, or 0. A stale
+// systemBrowsers are the browsers of the user that the server may start when the futmcp browser is
+// not on disk, in order of preference. Each gets its own profile folder in ~/.futmcp, because a
+// profile must not move between browsers of different versions.
+var systemBrowsers = []struct{ app, exe, profile string }{
+	{"Google Chrome.app", "Google Chrome", "chrome-profile"},
+	{"Microsoft Edge.app", "Microsoft Edge", "edge-profile"},
+}
+
+// findSystemBrowser returns the executable of the first installed browser of systemBrowsers and its
+// profile folder name, or two empty strings. It looks in ~/Applications, then in <root>/Applications.
+// Only a regular file with an execute bit counts.
+func findSystemBrowser(home, root string) (string, string) {
+	for _, b := range systemBrowsers {
+		for _, apps := range []string{filepath.Join(home, "Applications"), filepath.Join(root, "Applications")} {
+			exe := filepath.Join(apps, b.app, "Contents", "MacOS", b.exe)
+			if st, err := os.Stat(exe); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+				return exe, b.profile
+			}
+		}
+	}
+	return "", ""
+}
+
+// activePort returns the debug port of a browser that runs on one of our profiles, or 0. A stale
 // DevToolsActivePort file left by a dead browser also gives 0.
 func activePort(env Env) int {
-	data, err := os.ReadFile(filepath.Join(env.profileDir(), "DevToolsActivePort"))
+	for _, dir := range env.profileDirs() {
+		if port := profilePort(env, dir); port != 0 {
+			return port
+		}
+	}
+	return 0
+}
+
+// profilePort returns the debug port of the browser that runs on the profile dir, or 0.
+func profilePort(env Env, dir string) int {
+	data, err := os.ReadFile(filepath.Join(dir, "DevToolsActivePort"))
 	if err != nil {
 		return 0
 	}
@@ -85,10 +118,9 @@ func activePort(env Env) int {
 // start of a freshly signed app on an Intel Mac can take more than 10 seconds (Gatekeeper checks it).
 const firstStartWait = 30 * time.Second
 
-// startBrowser starts the futmcp browser as a separate process and waits up to firstStartWait for its
-// debug port. Its errors hold no local path: they reach the model.
-func startBrowser(env Env, exe string, extra []string) (int, error) {
-	dir := env.profileDir()
+// startBrowser starts a browser on the profile dir as a separate process and waits up to
+// firstStartWait for its debug port. Its errors hold no local path: they reach the model.
+func startBrowser(env Env, exe, dir string, extra []string) (int, error) {
 	// The profile holds the EA session, so the folders stay private.
 	for _, d := range []string{env.futmcpDir(), dir} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -111,7 +143,7 @@ func startBrowser(env Env, exe string, extra []string) (int, error) {
 	}
 	deadline := env.now().Add(firstStartWait)
 	for {
-		if port := activePort(env); port != 0 {
+		if port := profilePort(env, dir); port != 0 {
 			return port, nil
 		}
 		if env.now().After(deadline) {

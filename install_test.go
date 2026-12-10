@@ -308,7 +308,7 @@ func TestLeftoverPartFromAnInterruptedRunIsRemovedBeforeANewDownload(t *testing.
 	_, err := h.env.AppPath()
 	ok(t, errors.Is(err, ErrNotInstalled), "half app looks installed")
 	h.env.Start = func(args []string) error { h.started = append(h.started, args); return nil }
-	eq(t, text(h.call("open", nil)), `{"downloading":true,"percent":0}`, "answer")
+	eq(t, text(h.call("open", map[string]any{"download": true})), `{"downloading":true,"percent":0}`, "answer")
 
 	ie, f := h.installEnv()
 	f.onDL = func(string) {
@@ -335,7 +335,9 @@ func TestOpenAnswersDownloadingThenOkAfterTheInstallFinishes(t *testing.T) {
 		}
 		return start(args)
 	}
-	eq(t, text(h.call("open", nil)), `{"downloading":true,"percent":0}`, "first answer")
+	eq(t, text(h.call("open", nil)), `{"needsDownload":true,"sizeMb":180}`, "first answer")
+	eq(t, len(children), 0, "install without consent")
+	eq(t, text(h.call("open", map[string]any{"download": true})), `{"downloading":true,"percent":0}`, "answer after consent")
 	eq(t, len(children), 1, "install children")
 	exe, _ := os.Executable()
 	eq(t, strings.Join(children[0], " "), exe+" --install", "child argv")
@@ -364,7 +366,9 @@ func TestAnInstallErrorIsReportedOnceByOpenAndCleared(t *testing.T) {
 	eq(t, text(h.call("open", nil)), `{"error":"futmcp-download-failed"}`, "error answer")
 	eq(t, len(h.started), 0, "started with an error pending")
 	ok(t, !exists(filepath.Join(h.browserDir(), ".error")), ".error not cleared")
-	eq(t, text(h.call("open", nil)), `{"downloading":true,"percent":0}`, "after the error")
+	eq(t, text(h.call("open", nil)), `{"needsDownload":true,"sizeMb":180}`, "after the error")
+	eq(t, len(h.started), 0, "an install started without consent")
+	eq(t, text(h.call("open", map[string]any{"download": true})), `{"downloading":true,"percent":0}`, "after consent")
 	eq(t, len(h.started), 1, "a new install did not start")
 	eq(t, h.started[0][1], "--install", "child flag")
 }
@@ -690,7 +694,7 @@ func TestARevisionLowerThanThePinIsNotUsed(t *testing.T) {
 	ok(t, errors.Is(err, ErrNotInstalled), "a lower revision counts as installed")
 	h.env.AppPath = func() (string, error) { return appPath(h.home, fakeBuild(), "arm64") }
 	h.env.Start = func(args []string) error { h.started = append(h.started, args); return nil }
-	eq(t, text(h.call("open", nil)), `{"downloading":true,"percent":0}`, "answer")
+	eq(t, text(h.call("open", map[string]any{"download": true})), `{"downloading":true,"percent":0}`, "answer")
 	eq(t, h.started[0][len(h.started[0])-1], "--install", "install child")
 	pinned := makeInstalledApp(t, h.browserDir(), fakeRev)
 	app, err := appPath(h.home, fakeBuild(), "arm64")

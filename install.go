@@ -238,12 +238,22 @@ func InstallState(env Env) (installed bool, percent int, err error) {
 	return false, 0, nil
 }
 
-// installAnswer is the open answer while the browser is not installed: the progress of a running
-// install, the error code of a failed one (said once, then cleared; the detail stays out of the
-// answer, because it can hold the home path), or a new install started in a child. An install whose
-// progress has not moved for stuckAfter answers futmcp-install-stuck; its process is left alone, and
-// its own deadline ends it.
-func installAnswer(env Env) (any, error) {
+// downloadSizeMb is the size the user hears before agreeing to the download.
+const downloadSizeMb = 180
+
+// needsDownloadAnswer asks the model to get the user's yes before the download starts.
+type needsDownloadAnswer struct {
+	NeedsDownload bool `json:"needsDownload"`
+	SizeMb        int  `json:"sizeMb"`
+}
+
+// installAnswer is the open answer while neither the futmcp browser nor a browser of the user is
+// there: the progress of a running install, the error code of a failed one (said once, then cleared;
+// the detail stays out of the answer, because it can hold the home path), a new install started in a
+// child when download is true, else needsDownload: the download starts only after the user said yes.
+// An install whose progress has not moved for stuckAfter answers futmcp-install-stuck; its process is
+// left alone, and its own deadline ends it.
+func installAnswer(env Env, download bool) (any, error) {
 	running, percent, stuck, line := installStatus(env)
 	if stuck {
 		return errorAnswer{Error: "futmcp-install-stuck"}, nil
@@ -255,6 +265,9 @@ func installAnswer(env Env) (any, error) {
 		_ = os.Remove(filepath.Join(env.browserDir(), errorFile))
 		code, _, _ := strings.Cut(line, ":")
 		return errorAnswer{Error: code}, nil
+	}
+	if !download {
+		return needsDownloadAnswer{NeedsDownload: true, SizeMb: downloadSizeMb}, nil
 	}
 	if err := StartInstallChild(env); err != nil {
 		return nil, hidden("The futmcp browser download did not start.", err)

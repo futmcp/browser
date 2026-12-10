@@ -137,8 +137,8 @@ const emptyObjectSchema = `{"type":"object","properties":{}}`
 func Tools(env Env) map[string]Tool {
 	tools := map[string]Tool{
 		"open": {
-			Description: `Open the EA FC Web App in the futmcp browser window (own profile, 1440x900). Use it for the step "open the Web App".`,
-			InputSchema: json.RawMessage(`{"type":"object","properties":{"url":{"type":"string","description":"Defaults to the EA FC Web App."}}}`),
+			Description: `Open the EA FC Web App in a separate browser window (own profile, 1440x900). Use it for the step "open the Web App". When no browser is on this Mac it answers needsDownload: ask the user, then call it again with download true.`,
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"url":{"type":"string","description":"Defaults to the EA FC Web App."},"download":{"type":"boolean","description":"true only after the user agreed to download the futmcp browser."}}}`),
 			Run: func(args map[string]any) (any, error) {
 				target := WebAppURL
 				if s, ok := args["url"].(string); ok && s != "" {
@@ -147,7 +147,8 @@ func Tools(env Env) map[string]Tool {
 				if !allowedOpenURL(target) {
 					return errorAnswer{Error: "futmcp-url-not-allowed"}, nil
 				}
-				return runOpen(env, target)
+				download, _ := args["download"].(bool)
+				return runOpen(env, target, download)
 			},
 		},
 		"resize": {
@@ -192,15 +193,26 @@ func withoutHome(env Env, run func(map[string]any) (any, error)) func(map[string
 	}
 }
 
-func runOpen(env Env, target string) (any, error) {
+// runOpen opens target in a browser of our own profiles. The order: a browser that already runs on
+// one of them; the futmcp browser if it is on disk (users of 0.4.0 keep their EA login there); the
+// user's own Chrome or Edge on its own futmcp profile; else the futmcp browser download, which starts
+// only when download is true (the user said yes).
+func runOpen(env Env, target string, download bool) (any, error) {
 	if port := activePort(env); port != 0 {
 		return reuseBrowser(env, port, target)
 	}
+	exe, profile, removeOld := "", "", ""
 	app, err := env.AppPath()
-	if errors.Is(err, ErrNotInstalled) {
-		return installAnswer(env)
-	}
-	if err != nil {
+	switch {
+	case err == nil:
+		exe, profile, removeOld = filepath.Join(app, executableRel), env.profileDir(), app
+	case errors.Is(err, ErrNotInstalled):
+		sys, name := env.systemBrowser()
+		if sys == "" {
+			return installAnswer(env, download)
+		}
+		exe, profile = sys, filepath.Join(env.futmcpDir(), name)
+	default:
 		return nil, hidden(errNoApp, err)
 	}
 	// Two calls may arrive together with no browser running: only the holder of the start lock starts
@@ -213,8 +225,8 @@ func runOpen(env Env, target string) (any, error) {
 		unlock()
 		return reuseBrowser(env, port, target)
 	}
-	// A futmcp window opened from the Dock holds the profile without a debug port: a second start would only open one more window in it.
-	if env.locked(env.profileDir()) {
+	// A window opened from the Dock on our profile holds it without a debug port: a second start would only open one more window in it.
+	if env.locked(profile) {
 		unlock()
 		return errorAnswer{Error: "futmcp-window-not-controlled"}, nil
 	}
@@ -222,17 +234,19 @@ func runOpen(env Env, target string) (any, error) {
 		unlock()
 		return nil, hidden(errFolder, err)
 	}
-	if err := prepareProfile(env.profileDir()); err != nil {
+	if err := prepareProfile(profile); err != nil {
 		unlock()
 		return nil, hidden(errFolder, err)
 	}
 	// --app= gives a separate window without tabs and without an address bar.
-	port, err := startBrowser(env, filepath.Join(app, executableRel), []string{"--window-size=1440,900", "--app=" + target})
+	port, err := startBrowser(env, exe, profile, []string{"--window-size=1440,900", "--app=" + target})
 	unlock()
 	if err != nil {
 		return nil, err
 	}
-	removeOldRevisions(env, app)
+	if removeOld != "" {
+		removeOldRevisions(env, removeOld)
+	}
 	prefixTitle(env, port)
 	return okAnswer{OK: true, Started: true}, nil
 }
