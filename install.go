@@ -26,7 +26,7 @@ var appIcon []byte
 
 // ErrInstallRunning is what RunInstall returns when another process holds the install lock. It is not
 // a failure: that process does the download, and open reports its progress.
-var ErrInstallRunning = errors.New("another futmcp browser install is running")
+var ErrInstallRunning = errors.New("another FUTMCP browser install is running")
 
 const (
 	// releaseBase is the futmcp/browser release that holds our copy of each pinned zip.
@@ -243,7 +243,7 @@ func installAnswer(env Env, download bool) (any, error) {
 		return needsDownloadAnswer{NeedsDownload: true, SizeMb: downloadSizeMb}, nil
 	}
 	if err := StartInstallChild(env); err != nil {
-		return nil, hidden("The futmcp browser download did not start.", err)
+		return nil, hidden("The FUTMCP browser download did not start.", err)
 	}
 	return downloadingAnswer{Downloading: true, Percent: 0}, nil
 }
@@ -282,7 +282,7 @@ func (p *progress) set(v int) {
 // writes one line to .error, which the next open reports.
 func RunInstall(ie IEnv) error {
 	if !downloadSupported {
-		return errors.New("futmcp-no-browser: this OS has no futmcp browser build")
+		return errors.New("futmcp-no-browser: this OS has no FUTMCP browser build")
 	}
 	env := ie.Env
 	dir := env.browserDir()
@@ -446,8 +446,8 @@ func installSteps(ctx context.Context, ie IEnv, dir string, b Build) (string, er
 // license and credits included.
 func renameApp(ctx context.Context, ie IEnv, app string) error {
 	for _, kv := range [][2]string{
-		{"CFBundleName", "futmcp"},
-		{"CFBundleDisplayName", "futmcp"},
+		{"CFBundleName", "FUTMCP"},
+		{"CFBundleDisplayName", "FUTMCP"},
 		{"CFBundleIdentifier", "com.futmcp.browser"},
 		{"CFBundleIconName", ""},
 	} {
@@ -547,7 +547,7 @@ func lockStart(env Env) (func(), error) {
 			return func() { f.Close() }, nil
 		}
 		if env.now().After(deadline) {
-			return nil, errors.New("The futmcp browser did not start: another start is still running")
+			return nil, errors.New("The FUTMCP browser did not start: another start is still running")
 		}
 		env.sleep(100 * time.Millisecond)
 	}

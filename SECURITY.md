@@ -13,7 +13,7 @@ We answer within 7 days.
   sign-in tab.
 - The download of the Chromium zip and its sha256 check against the values in `revisions.go`.
 - The unpack, rename and ad hoc signing of the app in `~/.futmcp/browser`.
-- The local Chrome DevTools Protocol port of the futmcp browser.
+- The local Chrome DevTools Protocol port of the FUTMCP browser.
 - `tools/pin-chromium.sh`.
 
 ## Out of scope

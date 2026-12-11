@@ -186,7 +186,7 @@ func TestInstallRenamesRemovesAssetsCarAndCFBundleIconNameCopiesTheIconSignsThen
 		eq(t, filepath.Base(app), "futmcp.app", "signed bundle name")
 		ok(t, !exists(final), "signed before the move into place")
 		v, _ := plistValue(t, app, "CFBundleName")
-		eq(t, v, "futmcp", "CFBundleName at signing")
+		eq(t, v, "FUTMCP", "CFBundleName at signing")
 		ok(t, !exists(filepath.Join(app, "Contents/Resources/Assets.car")), "Assets.car at signing")
 		ok(t, bytes.Equal([]byte(readFile(t, filepath.Join(app, "Contents/Resources/app.icns"))), appIcon), "icon at signing")
 	}
@@ -194,7 +194,7 @@ func TestInstallRenamesRemovesAssetsCarAndCFBundleIconNameCopiesTheIconSignsThen
 		t.Fatal(err)
 	}
 	eq(t, len(f.signed), 1, "signed once")
-	for key, want := range map[string]string{"CFBundleName": "futmcp", "CFBundleDisplayName": "futmcp", "CFBundleIdentifier": "com.futmcp.browser", "CFBundleExecutable": "Chromium"} {
+	for key, want := range map[string]string{"CFBundleName": "FUTMCP", "CFBundleDisplayName": "FUTMCP", "CFBundleIdentifier": "com.futmcp.browser", "CFBundleExecutable": "Chromium"} {
 		v, found := plistValue(t, final, key)
 		ok(t, found, "missing "+key)
 		eq(t, v, want, key)

@@ -21,9 +21,9 @@ const (
 
 // Tool error texts that hold no local path; the cause goes to stderr.
 const (
-	errFolder     = "The futmcp folder in the home folder could not be written."
-	errNotStarted = "The futmcp browser did not start."
-	errNoApp      = "The futmcp browser could not be found on disk."
+	errFolder     = "The FUTMCP folder in the home folder could not be written."
+	errNotStarted = "The FUTMCP browser did not start."
+	errNoApp      = "The FUTMCP browser could not be found on disk."
 )
 
 // openHosts are the only hosts that open sends the window to: the EA Web App, the EA sign-in pages
@@ -82,7 +82,7 @@ func webAppPage(list []Page) *Page {
 func requirePage(env Env) (int, *Page, error) {
 	port := activePort(env)
 	if port == 0 {
-		return 0, nil, errors.New("The futmcp browser is not running: call open first")
+		return 0, nil, errors.New("The FUTMCP browser is not running: call open first")
 	}
 	list, err := listPages(env, port)
 	if err != nil {
@@ -138,7 +138,7 @@ func Tools(env Env) map[string]Tool {
 	tools := map[string]Tool{
 		"open": {
 			Description: `Open the EA FC Web App in a separate browser window (own profile, 1440x900). Use it for the step "open the Web App". When no browser is on this Mac it answers needsDownload: ask the user, then call it again with download true.`,
-			InputSchema: json.RawMessage(`{"type":"object","properties":{"url":{"type":"string","description":"Defaults to the EA FC Web App."},"download":{"type":"boolean","description":"true only after the user agreed to download the futmcp browser."}}}`),
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"url":{"type":"string","description":"Defaults to the EA FC Web App."},"download":{"type":"boolean","description":"true only after the user agreed to download the FUTMCP browser."}}}`),
 			Run: func(args map[string]any) (any, error) {
 				target := WebAppURL
 				if s, ok := args["url"].(string); ok && s != "" {
@@ -152,12 +152,12 @@ func Tools(env Env) map[string]Tool {
 			},
 		},
 		"resize": {
-			Description: `Set the Web App page area to 1440x900. Use it when a futmcp skill says "set the 1440x900 viewport" or the Web App shows "Resize Window".`,
+			Description: `Set the Web App page area to 1440x900. Use it when a FUTMCP skill says "set the 1440x900 viewport" or the Web App shows "Resize Window".`,
 			InputSchema: json.RawMessage(emptyObjectSchema),
 			Run:         func(map[string]any) (any, error) { return runResize(env) },
 		},
 		"run_js": {
-			Description: `Run JavaScript in the Web App page (the page's own scope) and return the result as JSON. Promises are awaited. This is the "run JavaScript" tool of the futmcp skills.`,
+			Description: `Run JavaScript in the Web App page (the page's own scope) and return the result as JSON. Promises are awaited. This is the "run JavaScript" tool of the FUTMCP skills.`,
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"code":{"type":"string"},"timeoutMs":{"type":"number","description":"Defaults to 600000, at most 900000."}},"required":["code"]}`),
 			Run: func(args map[string]any) (any, error) {
 				code, _ := args["code"].(string)

@@ -261,7 +261,7 @@ func TestOpenUsesTheUsersOwnBrowserWithItsOwnProfileBeforeAnyDownload(t *testing
 	_, err := os.Stat(filepath.Join(h.systemProfile(), "Local State"))
 	ok(t, err == nil, "profile prepared")
 	_, err = os.Stat(h.profile())
-	ok(t, err != nil, "the futmcp browser profile was touched")
+	ok(t, err != nil, "the FUTMCP browser profile was touched")
 	ok(t, !exists(filepath.Join(h.home, ".futmcp", "browser", ".lock")), "an install started")
 }
 
@@ -416,11 +416,11 @@ func TestABrowserStartFailureBecomesAToolError(t *testing.T) {
 	h.env.Start = func([]string) error { return errors.New("spawn ENOENT") }
 	r := h.call("open", nil)
 	ok(t, isError(r), "isError")
-	eq(t, text(r), "The futmcp browser did not start.", "text")
+	eq(t, text(r), "The FUTMCP browser did not start.", "text")
 }
 
 func TestTitleScript(t *testing.T) {
-	ok(t, strings.Contains(TitleScript, `futmcp \u00b7 `), "prefix")
+	ok(t, strings.Contains(TitleScript, `FUTMCP \u00b7 `), "prefix")
 	ok(t, strings.Contains(TitleScript, "MutationObserver"), "observer")
 }
 
@@ -486,7 +486,7 @@ func TestPrepareProfileWritesNameAndColorOnce(t *testing.T) {
 	if err := json.Unmarshal(b, &ls); err != nil {
 		t.Fatal(err)
 	}
-	eq(t, ls.Profile.InfoCache["Default"].Name, "futmcp", "name")
+	eq(t, ls.Profile.InfoCache["Default"].Name, "FUTMCP", "name")
 	eq(t, ls.Profile.InfoCache["Default"].IsUsingDefaultName, false, "default name flag")
 	var pr struct {
 		Browser struct {

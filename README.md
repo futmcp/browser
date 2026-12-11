@@ -1,12 +1,12 @@
-# futmcp browser
+# FUTMCP browser
 
-The browser server of the futmcp plugins. It is one small file, `futmcp-browser`, for macOS (Apple silicon and
+The browser server of the FUTMCP plugins. It is one small file, `futmcp-browser`, for macOS (Apple silicon and
 Intel in one universal file). The plugin's AI agent starts it as an MCP server over stdio. The server opens the EA FC
-Web App in its own browser window, "futmcp", and gives the agent four tools:
+Web App in its own browser window, "FUTMCP", and gives the agent four tools:
 
 | Tool | What it does |
 |---|---|
-| `open` | Open the Web App in a separate window: the futmcp browser if it is installed, else your Chrome or Edge with its own profile in `~/.futmcp`. With neither, it answers `needsDownload`; `open` with `download: true` (after the user said yes) installs the futmcp browser. |
+| `open` | Open the Web App in a separate window: the FUTMCP browser if it is installed, else your Chrome or Edge with its own profile in `~/.futmcp`. With neither, it answers `needsDownload`; `open` with `download: true` (after the user said yes) installs the FUTMCP browser. |
 | `resize` | Set the page area of the Web App to 1440x900. |
 | `run_js` | Run JavaScript in the Web App page and return the result as JSON. |
 | `screenshot` | Take a JPEG screenshot of the Web App page. |
@@ -23,7 +23,7 @@ Unofficial. Not affiliated with Electronic Arts or Google.
 
 ## The pinned Chromium
 
-The futmcp browser is an unchanged Chromium snapshot build from Google, renamed to "futmcp" on your Mac. No Chrome
+The FUTMCP browser is an unchanged Chromium snapshot build from Google, renamed to "futmcp" on your Mac. No Chrome
 is needed.
 
 - `revisions.go` pins one snapshot revision for each CPU type, with the sha256 of its zip and its Google source URL.
@@ -33,7 +33,7 @@ is needed.
 - When the Mac has no Chrome or Edge and the user agreed, `open` downloads the zip for your Mac from that release (about 180 MB, once). It checks the zip
   against the sha256 compiled into the server, and stops on any other value.
 - It then unpacks the app to `~/.futmcp/browser/<revision>/futmcp.app`, sets the name "futmcp", the bundle id
-  `com.futmcp.browser` and the futmcp icon (`assets/app.icns`), and signs the app ad hoc on your Mac
+  `com.futmcp.browser` and the FUTMCP icon (`assets/app.icns`), and signs the app ad hoc on your Mac
   (`codesign --force --deep -s -`). Chromium's own license and credits files stay in the app.
 
 Chromium is open-source software by The Chromium Authors under a BSD-style license. The source is at

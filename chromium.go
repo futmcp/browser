@@ -142,7 +142,7 @@ func browserWS(env Env, port int) (string, error) {
 	return v.WS, nil
 }
 
-// prepareProfile writes the profile name "futmcp" and its own theme color before the first start,
+// prepareProfile writes the profile name "FUTMCP" and its own theme color before the first start,
 // so the window looks like a separate app from the start. If Local State exists it changes nothing,
 // so it never overwrites the user's own edits.
 func prepareProfile(dir string) error {
@@ -153,7 +153,7 @@ func prepareProfile(dir string) error {
 	if err := os.MkdirAll(filepath.Join(dir, "Default"), 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(localState, []byte(`{"profile":{"info_cache":{"Default":{"name":"futmcp","is_using_default_name":false}}}}`), 0o600); err != nil {
+	if err := os.WriteFile(localState, []byte(`{"profile":{"info_cache":{"Default":{"name":"FUTMCP","is_using_default_name":false}}}}`), 0o600); err != nil {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, "Default", "Preferences"), []byte(`{"browser":{"theme":{"user_color":-16744320,"color_variant":1}}}`), 0o600)
@@ -164,8 +164,8 @@ func prepareProfile(dir string) error {
 // <link rel=icon>, /favicon.ico is 404), so a Chrome --app window on Windows shows a grey globe in its title bar
 // and in the taskbar. It can run many times in one document (open and every run_js): one observer, one icon.
 var TitleScript = `(() => {
-  const P = 'futmcp \u00b7 ';
-  const fix = () => { if (!document.title.startsWith(P)) document.title = P + document.title; };
+  const P = 'FUTMCP \u00b7 ';
+  const fix = () => { const t = P + document.title.replace(/^(futmcp \u00b7 )+/i, ''); if (document.title !== t) document.title = t; };
   fix();
   if (!window.__futmcpTitle) {
     window.__futmcpTitle = true;

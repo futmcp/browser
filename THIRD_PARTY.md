@@ -2,7 +2,7 @@
 
 ## Chromium
 
-The futmcp browser is a Chromium snapshot build from Google, unchanged except for its name, icon and ad hoc
+The FUTMCP browser is a Chromium snapshot build from Google, unchanged except for its name, icon and ad hoc
 signature. This repository holds copies of the snapshot zips as release assets (`chromium-<revision>`).
 Source: https://chromium.googlesource.com/chromium/src. License: BSD-3-Clause. The app also carries the
 licenses of the third-party code inside Chromium in its credits file.
